@@ -3,3 +3,5 @@
 verification_shots/
 temp_test/
 test_*.py
+
+.vercel
