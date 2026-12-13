@@ -34,6 +34,8 @@ async function setupDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       last_opened_at TIMESTAMPTZ,
       is_public BOOLEAN NOT NULL DEFAULT false,
+      is_admin_test BOOLEAN NOT NULL DEFAULT false,
+      admin_authorized BOOLEAN NOT NULL DEFAULT false,
       share_url TEXT,
       memory_photo_count INTEGER NOT NULL DEFAULT 0,
       memory_note_count INTEGER NOT NULL DEFAULT 0,
@@ -233,7 +235,76 @@ test('Admin Auth, Analytics Tracking, Privacy & Retention E2E', async (t) => {
     assert.equal(privRow.hasMusic, true);
 
     assert.equal(pubRow.isPublic, true);
+    assert.equal(pubRow.canAccess, true);
     assert.equal(pubRow.shareUrl, 'https://happybirthday16-12-26.vercel.app/?card=PUBL5678');
+
+    // 3. Creator-authorized administrative access card (isPublic: false, adminAuthorized: true)
+    const genAuth = await trackPost(
+      makeReq('http://localhost/api/track', 'POST', {
+        event: 'card_generated',
+        sessionId: 'sess_creator_3',
+        visitorId: 'vis_3',
+        cardId: 'AUTH9999',
+        success: true,
+        meta: {
+          isPublic: false,
+          adminAuthorized: true,
+          shareUrl: 'https://happybirthday16-12-26.vercel.app/index.html?card=AUTH9999',
+          memoryPhotoCount: 2,
+          memoryNoteCount: 1,
+          hasMusic: false,
+          features: ['cake_opening']
+        }
+      })
+    );
+    assert.equal(genAuth.status, 200);
+
+    // 4. Administrator-owned test card generated with active admin session cookie
+    const eventsBeforeAdminGen = (await pool.query('SELECT COUNT(*) AS cnt FROM analytics_events')).rows[0].cnt;
+    const genAdmin = await trackPost(
+      makeReq(
+        'http://localhost/api/track',
+        'POST',
+        {
+          event: 'card_generated',
+          sessionId: 'sess_admin_gen',
+          visitorId: 'vis_admin',
+          cardId: 'ADMTEST1',
+          success: true,
+          meta: {
+            isPublic: false,
+            shareUrl: 'https://happybirthday16-12-26.vercel.app/index.html?card=ADMTEST1',
+            memoryPhotoCount: 5,
+            memoryNoteCount: 2,
+            hasMusic: true,
+            features: ['cake_opening', 'background_music']
+          }
+        },
+        { cookie: adminCookie }
+      )
+    );
+    assert.equal(genAdmin.status, 200);
+    const genAdminJson = await genAdmin.json();
+    assert.equal(genAdminJson.adminTestCardStored, true);
+    const eventsAfterAdminGen = (await pool.query('SELECT COUNT(*) AS cnt FROM analytics_events')).rows[0].cnt;
+    assert.equal(eventsAfterAdminGen, eventsBeforeAdminGen, 'Admin test card generation must NOT inflate analytics_events');
+
+    const cardsRes2 = await cardsGet(
+      makeReq('http://localhost/api/admin/cards?sort=created_at&order=desc', 'GET', null, {
+        cookie: adminCookie
+      })
+    );
+    const cards2Data = await cardsRes2.json();
+    const authRow = cards2Data.items.find((c) => c.cardId === 'AUTH9999');
+    const admRow = cards2Data.items.find((c) => c.cardId === 'ADMTEST1');
+
+    assert.equal(authRow.adminAuthorized, true);
+    assert.equal(authRow.canAccess, true);
+    assert.equal(authRow.shareUrl, 'https://happybirthday16-12-26.vercel.app/index.html?card=AUTH9999');
+
+    assert.equal(admRow.isAdminTest, true);
+    assert.equal(admRow.canAccess, true);
+    assert.equal(admRow.shareUrl, 'https://happybirthday16-12-26.vercel.app/index.html?card=ADMTEST1');
   });
 
   await t.test('Card views, funnel completion, and admin traffic exclusion', async () => {
@@ -271,12 +342,12 @@ test('Admin Auth, Analytics Tracking, Privacy & Retention E2E', async (t) => {
     assert.equal(statsRes.status, 200);
     const stats = await statsRes.json();
 
-    assert.equal(stats.kpis.totalCardsGenerated, 2);
+    assert.equal(stats.kpis.totalCardsGenerated, 4);
     assert.equal(stats.kpis.totalCardViews, 1);
     assert.equal(stats.kpis.whatsappShares, 1);
     assert.equal(stats.kpis.htmlDownloads, 1);
     assert.equal(stats.kpis.experienceCompletionRate, 100);
-    assert.equal(stats.deviceDistribution.mobile, 3); // creator1, creator2, recv1 (admin excluded!)
+    assert.equal(stats.deviceDistribution.mobile, 4); // creator1, creator2, creator3, recv1 (admin excluded!)
   });
 
   await t.test('Search, sorting, CSV export privacy, and retention purge', async () => {
@@ -325,9 +396,10 @@ test('Admin Auth, Analytics Tracking, Privacy & Retention E2E', async (t) => {
     assert.ok(cleared.includes('Max-Age=0'));
   });
 
-  await t.test('Supabase schema SQL enables RLS and disables public roles', async () => {
+  await t.test('Supabase schema SQL enables RLS, updates constraint, and disables public roles', async () => {
     const schemaSql = await fs.readFile(path.join(rootDir, 'supabase', 'schema.sql'), 'utf8');
     assert.ok(schemaSql.includes('ENABLE ROW LEVEL SECURITY'));
     assert.ok(schemaSql.includes('REVOKE ALL ON TABLE'));
+    assert.ok(schemaSql.includes('is_admin_test = true OR admin_authorized = true'));
   });
 });

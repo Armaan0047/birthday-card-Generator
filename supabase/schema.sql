@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS generated_cards (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_opened_at TIMESTAMPTZ,
   is_public BOOLEAN NOT NULL DEFAULT false,
+  is_admin_test BOOLEAN NOT NULL DEFAULT false,
+  admin_authorized BOOLEAN NOT NULL DEFAULT false,
   share_url TEXT CHECK (share_url IS NULL OR LENGTH(share_url) <= 500),
   memory_photo_count INTEGER NOT NULL DEFAULT 0 CHECK (memory_photo_count >= 0 AND memory_photo_count <= 20),
   memory_note_count INTEGER NOT NULL DEFAULT 0 CHECK (memory_note_count >= 0 AND memory_note_count <= 20),
@@ -20,6 +22,10 @@ CREATE TABLE IF NOT EXISTS generated_cards (
   source_origin TEXT NOT NULL DEFAULT 'studio' CHECK (LENGTH(source_origin) <= 40)
 );
 
+-- Safe idempotent column additions for existing deployments
+ALTER TABLE generated_cards ADD COLUMN IF NOT EXISTS is_admin_test BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE generated_cards ADD COLUMN IF NOT EXISTS admin_authorized BOOLEAN NOT NULL DEFAULT false;
+
 CREATE INDEX IF NOT EXISTS idx_generated_cards_created_at
   ON generated_cards (created_at DESC);
 
@@ -29,16 +35,14 @@ CREATE INDEX IF NOT EXISTS idx_generated_cards_view_count
 CREATE INDEX IF NOT EXISTS idx_generated_cards_features_gin
   ON generated_cards USING GIN (features_used);
 
--- Enforce privacy invariant: unlisted/private cards never store a shareable URL
+-- Enforce privacy invariant: personal private/unlisted cards never store a shareable URL;
+-- only explicitly public, creator-authorized, or administrator-owned test cards store share_url.
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'chk_private_card_no_url'
-  ) THEN
-    ALTER TABLE generated_cards
-      ADD CONSTRAINT chk_private_card_no_url
-      CHECK (is_public = true OR share_url IS NULL);
-  END IF;
+  ALTER TABLE generated_cards DROP CONSTRAINT IF EXISTS chk_private_card_no_url;
+  ALTER TABLE generated_cards
+    ADD CONSTRAINT chk_private_card_no_url
+    CHECK (is_public = true OR is_admin_test = true OR admin_authorized = true OR share_url IS NULL);
 END $$;
 
 CREATE TABLE IF NOT EXISTS analytics_events (

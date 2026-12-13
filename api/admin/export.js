@@ -31,7 +31,7 @@ export async function GET(request) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const rowsRes = await query(
-      `SELECT card_id, created_at, last_opened_at, is_public,
+      `SELECT card_id, created_at, last_opened_at, is_public, is_admin_test, admin_authorized,
               memory_photo_count, memory_note_count, has_music, features_used,
               view_count, completion_count, source_origin
        FROM generated_cards
@@ -67,7 +67,13 @@ export async function GET(request) {
           r.card_id,
           created.dateIst,
           created.timeIst,
-          r.is_public ? 'Public' : 'Private / Unlisted',
+          r.is_public
+            ? 'Public'
+            : r.is_admin_test
+              ? 'Admin Test'
+              : r.admin_authorized
+                ? 'Authorized'
+                : 'Private / Unlisted',
           Number(r.view_count) || 0,
           lastOpened.dateTimeIst,
           Number(r.memory_photo_count) || 0,

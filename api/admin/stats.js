@@ -5,7 +5,7 @@ import {
   resolveIstDateRange,
   getIstCalendarBounds,
   formatIstDateKey,
-  formatIstParts
+  formatCardRecord
 } from '../../lib/analytics.js';
 
 const FEATURE_LABELS = {
@@ -17,29 +17,6 @@ const FEATURE_LABELS = {
   custom_letter: 'Personalized Bestie Letter',
   featured_photo: 'Custom Featured Polaroid'
 };
-
-function mapCardRow(r) {
-  const created = formatIstParts(r.created_at);
-  const lastOpened = formatIstParts(r.last_opened_at);
-  return {
-    cardId: r.card_id,
-    createdAt: r.created_at,
-    creationDateIst: created.dateIst,
-    creationTimeIst: created.timeIst,
-    lastOpenedAt: r.last_opened_at,
-    lastOpenedIst: lastOpened.dateTimeIst,
-    isPublic: Boolean(r.is_public),
-    // Strictly never expose or reconstruct private/unlisted access links
-    shareUrl: r.is_public && r.share_url ? r.share_url : null,
-    memoryPhotoCount: Number(r.memory_photo_count) || 0,
-    memoryNoteCount: Number(r.memory_note_count) || 0,
-    hasMusic: Boolean(r.has_music),
-    featuresUsed: Array.isArray(r.features_used) ? r.features_used : [],
-    viewCount: Number(r.view_count) || 0,
-    completionCount: Number(r.completion_count) || 0,
-    sourceOrigin: r.source_origin || 'studio'
-  };
-}
 
 export async function GET(request) {
   try {
@@ -99,7 +76,7 @@ export async function GET(request) {
         [todayStart.toISOString(), weekStart.toISOString(), monthStart.toISOString()]
       ),
       query(
-        `SELECT card_id, created_at, last_opened_at, is_public, share_url,
+        `SELECT card_id, created_at, last_opened_at, is_public, is_admin_test, admin_authorized, share_url,
                 memory_photo_count, memory_note_count, has_music, features_used,
                 view_count, completion_count, source_origin
          FROM generated_cards
@@ -354,7 +331,7 @@ export async function GET(request) {
       creatorFunnel,
       experienceFunnel,
       eventCounts,
-      recentCards: recentCardsRes.rows.map(mapCardRow),
+      recentCards: recentCardsRes.rows.map(formatCardRecord),
       retentionDays
     });
   } catch (err) {

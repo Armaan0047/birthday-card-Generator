@@ -1,7 +1,7 @@
 import { query } from '../../lib/db.js';
 import { requireAdmin } from '../../lib/auth.js';
 import { adminJsonResponse } from '../../lib/http.js';
-import { resolveIstDateRange, formatIstParts } from '../../lib/analytics.js';
+import { resolveIstDateRange, formatCardRecord } from '../../lib/analytics.js';
 
 export async function GET(request) {
   try {
@@ -43,7 +43,7 @@ export async function GET(request) {
 
     const listParams = [...params, limit, offset];
     const rowsRes = await query(
-      `SELECT card_id, created_at, last_opened_at, is_public, share_url,
+      `SELECT card_id, created_at, last_opened_at, is_public, is_admin_test, admin_authorized, share_url,
               memory_photo_count, memory_note_count, has_music, features_used,
               view_count, completion_count, source_origin
        FROM generated_cards
@@ -53,28 +53,7 @@ export async function GET(request) {
       listParams
     );
 
-    const items = rowsRes.rows.map((r) => {
-      const created = formatIstParts(r.created_at);
-      const lastOpened = formatIstParts(r.last_opened_at);
-      return {
-        cardId: r.card_id,
-        createdAt: r.created_at,
-        creationDateIst: created.dateIst,
-        creationTimeIst: created.timeIst,
-        lastOpenedAt: r.last_opened_at,
-        lastOpenedIst: lastOpened.dateTimeIst,
-        isPublic: Boolean(r.is_public),
-        // Private / unlisted cards never expose an access link to admins
-        shareUrl: r.is_public && r.share_url ? r.share_url : null,
-        memoryPhotoCount: Number(r.memory_photo_count) || 0,
-        memoryNoteCount: Number(r.memory_note_count) || 0,
-        hasMusic: Boolean(r.has_music),
-        featuresUsed: Array.isArray(r.features_used) ? r.features_used : [],
-        viewCount: Number(r.view_count) || 0,
-        completionCount: Number(r.completion_count) || 0,
-        sourceOrigin: r.source_origin || 'studio'
-      };
-    });
+    const items = rowsRes.rows.map(formatCardRecord);
 
     return adminJsonResponse({
       items,

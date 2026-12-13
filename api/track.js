@@ -33,19 +33,29 @@ function sanitizeFeatures(rawFeatures, meta = {}) {
   return Array.from(out).slice(0, 10);
 }
 
+function sanitizeShareUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  // Never store URL-hash payloads (#data=...) containing card contents
+  if (!/^https?:\/\/[^#\s]+$/i.test(trimmed)) return null;
+  return trimmed.slice(0, 500);
+}
+
 export async function POST(request) {
   try {
-    // Admin sessions must never inflate public visitor or card view counts
-    if (isAdminRequest(request)) {
+    const isAdmin = isAdminRequest(request);
+    const body = await readJsonBody(request, 8192);
+    const eventName = typeof body.event === 'string' ? body.event.trim() : '';
+
+    // Admin preview activity (opens, clicks, completions, non-generation traffic)
+    // must never inflate public visitor, page view, card view, or funnel counts.
+    if (isAdmin && eventName !== 'card_generated') {
       return jsonResponse({ ok: true, skipped: 'admin_session' }, 200);
     }
-
-    const body = await readJsonBody(request, 8192);
-    if (body && body.isAdminPreview === true) {
+    if (!isAdmin && body && body.isAdminPreview === true) {
       return jsonResponse({ ok: true, skipped: 'admin_preview' }, 200);
     }
 
-    const eventName = typeof body.event === 'string' ? body.event.trim() : '';
     if (!ALLOWED_EVENTS.has(eventName)) {
       return jsonResponse({ error: 'Invalid event type' }, 400);
     }
@@ -82,33 +92,36 @@ export async function POST(request) {
     const trafficSource = parseTrafficSource(body.referrer || request.headers.get('referer') || '', body.source || '');
     const pagePath = typeof body.pagePath === 'string' ? body.pagePath.slice(0, 120) : '/';
 
-    let dedupeKey = null;
-    if (eventName === 'card_generated' && cardId) {
-      dedupeKey = `card_gen:${cardId}`;
-    } else if (SESSION_DEDUPED_EVENTS.has(eventName)) {
-      dedupeKey = `${sessionId}:${eventName}:${cardId || '_'}`;
-    }
-
-    let alreadyExists = false;
-    if (dedupeKey) {
-      const existingRes = await query(
-        `SELECT id FROM analytics_events WHERE dedupe_key = $1 LIMIT 1`,
-        [dedupeKey]
-      );
-      alreadyExists = existingRes.rows.length > 0;
-    }
-
     let inserted = false;
-    if (!alreadyExists) {
-      const insertEventRes = await query(
-        `INSERT INTO analytics_events
-          (event_name, session_id, visitor_id, card_id, page_path, device_type, browser, traffic_source, dedupe_key)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (dedupe_key) DO NOTHING
-         RETURNING id`,
-        [eventName, sessionId, visitorId, cardId, pagePath, deviceType, browser, trafficSource, dedupeKey]
-      );
-      inserted = insertEventRes.rows.length > 0;
+    // Skip analytics_events row for signed-in admin test generations so public traffic funnels stay unpolluted
+    if (!isAdmin) {
+      let dedupeKey = null;
+      if (eventName === 'card_generated' && cardId) {
+        dedupeKey = `card_gen:${cardId}`;
+      } else if (SESSION_DEDUPED_EVENTS.has(eventName)) {
+        dedupeKey = `${sessionId}:${eventName}:${cardId || '_'}`;
+      }
+
+      let alreadyExists = false;
+      if (dedupeKey) {
+        const existingRes = await query(
+          `SELECT id FROM analytics_events WHERE dedupe_key = $1 LIMIT 1`,
+          [dedupeKey]
+        );
+        alreadyExists = existingRes.rows.length > 0;
+      }
+
+      if (!alreadyExists) {
+        const insertEventRes = await query(
+          `INSERT INTO analytics_events
+            (event_name, session_id, visitor_id, card_id, page_path, device_type, browser, traffic_source, dedupe_key)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           ON CONFLICT (dedupe_key) DO NOTHING
+           RETURNING id`,
+          [eventName, sessionId, visitorId, cardId, pagePath, deviceType, browser, trafficSource, dedupeKey]
+        );
+        inserted = insertEventRes.rows.length > 0;
+      }
     }
 
     if (eventName === 'card_generated' && cardId) {
@@ -118,21 +131,34 @@ export async function POST(request) {
       const hasMusic = Boolean(meta.hasMusic);
       const featuresUsed = sanitizeFeatures(meta.features, { hasMusic, memoryNoteCount });
 
-      // Private / unlisted cards NEVER store share_url
       const isPublic = meta.isPublic === true;
+      const adminAuthorized = meta.adminAuthorized === true;
+      const isAdminTest = isAdmin;
+
+      // Personal private / unlisted cards strictly store share_url = NULL;
+      // only public, creator-authorized, or admin-owned test cards persist share_url.
       let shareUrl = null;
-      if (isPublic && typeof meta.shareUrl === 'string' && /^https?:\/\//i.test(meta.shareUrl.trim())) {
-        shareUrl = meta.shareUrl.trim().slice(0, 500);
+      if (isPublic || isAdminTest || adminAuthorized) {
+        shareUrl = sanitizeShareUrl(meta.shareUrl);
+        if (!shareUrl && isAdminTest && !cardId.startsWith('hash_')) {
+          try {
+            shareUrl = `${new URL(request.url).origin}/index.html?card=${cardId}`.slice(0, 500);
+          } catch {}
+        }
       }
-      const sourceOrigin = typeof meta.sourceOrigin === 'string' ? meta.sourceOrigin.slice(0, 40) : 'studio';
+      const rawOrigin = typeof meta.sourceOrigin === 'string' ? meta.sourceOrigin.slice(0, 40) : 'studio';
+      const sourceOrigin = isAdminTest ? 'admin_test' : rawOrigin;
 
       await query(
         `INSERT INTO generated_cards
-          (card_id, is_public, share_url, memory_photo_count, memory_note_count, has_music, features_used, source_origin)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          (card_id, is_public, is_admin_test, admin_authorized, share_url, memory_photo_count, memory_note_count, has_music, features_used, source_origin)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (card_id) DO NOTHING`,
-        [cardId, isPublic, shareUrl, memoryPhotoCount, memoryNoteCount, hasMusic, featuresUsed, sourceOrigin]
+        [cardId, isPublic, isAdminTest, adminAuthorized, shareUrl, memoryPhotoCount, memoryNoteCount, hasMusic, featuresUsed, sourceOrigin]
       );
+      if (isAdmin) {
+        return jsonResponse({ ok: true, skipped: 'admin_session', adminTestCardStored: true }, 200);
+      }
     } else if (eventName === 'card_opened' && cardId && inserted) {
       await query(
         `UPDATE generated_cards

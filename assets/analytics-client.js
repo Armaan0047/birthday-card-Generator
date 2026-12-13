@@ -58,7 +58,9 @@
 
   window.__bdayTrack = function(eventName, options) {
     try {
-      if (!eventName || isPreviewMode()) return;
+      if (!eventName) return;
+      const preview = isPreviewMode();
+      if (preview && eventName !== 'card_generated') return;
       const opts = options && typeof options === 'object' ? options : {};
       const payload = {
         event: eventName,
@@ -69,6 +71,7 @@
         referrer: document.referrer || '',
         source: getQuerySource(),
         success: opts.success === true,
+        isAdminPreview: preview,
         meta: opts.meta || undefined
       };
 

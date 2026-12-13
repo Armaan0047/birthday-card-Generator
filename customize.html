@@ -1114,7 +1114,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
       trackStudio('studio_opened');
     });
 
-    function buildCardAnalyticsMeta(sourceOrigin) {
+    function buildCardAnalyticsMeta(sourceOrigin, rawShareUrl) {
       const customMemPhotos = cardData.memoryPhotos.filter((p) => typeof p === 'string' && p.length > 0).length;
       const customMemNotes = (cardData.memoryNotes || []).filter((n) => typeof n === 'string' && n.trim().length > 0).length;
       const hasMusic = Boolean(cardData.customMusicData && cardData.customMusicData.trim());
@@ -1130,9 +1130,17 @@ No matter where life takes us, I hope we always stay this close and keep making 
       ) {
         features.push('custom_ending');
       }
+      const sp = new URLSearchParams(window.location.search);
+      const isPublic = sp.get('public') === '1';
+      const adminAuthorized = sp.get('adminAccess') === '1' || sp.get('adminAuthorized') === '1';
+      const safeShortUrl =
+        typeof rawShareUrl === 'string' && /^https?:\/\/[^#]+\?card=[a-zA-Z0-9_-]+$/i.test(rawShareUrl)
+          ? rawShareUrl
+          : null;
       return {
-        isPublic: false,
-        shareUrl: null,
+        isPublic,
+        adminAuthorized,
+        shareUrl: safeShortUrl,
         memoryPhotoCount: customMemPhotos,
         memoryNoteCount: customMemNotes,
         hasMusic,
@@ -1553,7 +1561,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
           cardId: pasteId,
           success: true,
           useFetch: true,
-          meta: buildCardAnalyticsMeta('studio')
+          meta: buildCardAnalyticsMeta('studio', generatedShareUrl)
         });
 
         showShareModal(generatedShareUrl);

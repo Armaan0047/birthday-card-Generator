@@ -32,7 +32,24 @@ async function main() {
   await client.connect();
   try {
     await client.query(sql);
-    console.log('Database schema and RLS policies applied successfully.');
+
+    // Recover URLs exclusively for known administrator-owned verification cards
+    // (preserves private/unlisted NULL invariants for all other users' personal cards)
+    const recoverRes = await client.query(
+      `UPDATE generated_cards
+       SET
+         is_admin_test = true,
+         admin_authorized = true,
+         source_origin = 'admin_verification',
+         share_url = COALESCE(share_url, 'https://happybirthday16-12-26.vercel.app/index.html?card=' || card_id)
+       WHERE card_id IN ('tz8IkYT4', 'XzdRJ5rU', 'abK4NCOr')
+         AND (share_url IS NULL OR is_admin_test = false)
+       RETURNING card_id`
+    );
+
+    console.log(
+      `Database schema and RLS policies applied successfully. Recovered admin verification cards: ${recoverRes.rowCount}`
+    );
   } finally {
     await client.end();
   }
