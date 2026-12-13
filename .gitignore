@@ -3,5 +3,10 @@
 verification_shots/
 temp_test/
 test_*.py
-
+node_modules/
+.env
+.env.*
+!.env.example
 .vercel
+
+.env*

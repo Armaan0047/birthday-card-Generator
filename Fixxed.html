@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Birthday Gift For You ❤️</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <script defer src="assets/analytics-client.js"></script>
   <!-- Early Detection: Instantly hide template/builder controls if opened as a shared card or preview -->
   <script>
     (function() {
@@ -3088,6 +3089,15 @@ No matter where life takes us, I hope we always stay this close and keep making 
         applyCustomData(window.__EMBEDDED_CARD_DATA__);
       }
 
+      let activeCardId = null;
+      function trackEvent(eventName, extra = {}) {
+        try {
+          if (typeof window.__bdayTrack === 'function') {
+            window.__bdayTrack(eventName, { cardId: activeCardId, ...extra });
+          }
+        } catch (e) {}
+      }
+
       async function loadSharedCard() {
         const urlParams = new URLSearchParams(window.location.search);
 
@@ -3114,7 +3124,9 @@ No matter where life takes us, I hope we always stay this close and keep making 
           try {
             const raw = decodeURIComponent(window.location.hash.split('data=')[1].split('&')[0]);
             const parsed = JSON.parse(raw);
+            activeCardId = 'hash_link';
             applyCustomData(parsed);
+            trackEvent('card_opened', { cardId: 'hash_link' });
             return;
           } catch (e) {
             console.warn('Could not parse hash data:', e);
@@ -3122,6 +3134,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
         }
 
         if (cardId) {
+          activeCardId = cardId;
           showCardLoader(true);
           try {
             const res = await fetch(`https://pastefy.app/${cardId}/raw`);
@@ -3129,6 +3142,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
               const text = await res.text();
               const parsed = JSON.parse(text);
               applyCustomData(parsed);
+              trackEvent('card_opened', { cardId });
             } else {
               console.warn('Card not found on Pastefy, HTTP:', res.status);
             }
@@ -3137,6 +3151,8 @@ No matter where life takes us, I hope we always stay this close and keep making 
           } finally {
             showCardLoader(false);
           }
+        } else if (!window.__EMBEDDED_CARD_DATA__) {
+          trackEvent('website_visited');
         }
       }
 
@@ -3276,6 +3292,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
         document.getElementById('cake-instruction').textContent = "Wish locked in! Get ready for your gifts! ✨";
 
         launchConfetti(2800, 100);
+        trackEvent('candle_blown');
 
         // Smooth automatic transition after celebration
         cakeAutoTimer = setTimeout(() => {
@@ -3562,6 +3579,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
         if (giftNum === giftState.unlockedUpTo) {
           giftState.unlockedUpTo = Math.min(4, giftNum + 1);
         }
+        trackEvent(`gift_${giftNum}_completed`);
         updateGiftHubUI();
 
         if (giftNum === 3) {
@@ -3694,6 +3712,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
         document.getElementById('ending-controls').classList.add('visible');
         document.getElementById('btn-skip-ending').classList.add('hidden');
         launchConfetti(3200, 110);
+        trackEvent('experience_completed');
       }
 
       function playCinematicEnding() {
@@ -3740,6 +3759,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
           requestAnimationFrame(() => requestAnimationFrame(() => finale.classList.add('visible')));
           document.getElementById('btn-skip-ending').classList.add('hidden');
           launchConfetti(3400, 115);
+          trackEvent('experience_completed');
 
           const tControls = setTimeout(() => {
             document.getElementById('ending-controls').classList.add('visible');
@@ -3831,6 +3851,8 @@ No matter where life takes us, I hope we always stay this close and keep making 
 
           if (screenId === 'screen-gifts') {
             updateGiftHubUI();
+          } else if (screenId === 'screen-memories') {
+            trackEvent('memories_visited');
           } else if (screenId === 'screen-wish') {
             typeWriterElement(document.getElementById('tw-wish'), 'MAKE A WISH', 55);
           } else if (screenId === 'screen-letter') {
@@ -3842,6 +3864,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
               if (skipBtn) skipBtn.style.display = 'none';
             });
           } else if (screenId === 'screen-ending') {
+            trackEvent('ending_reached');
             playCinematicEnding();
           }
         }, 230);

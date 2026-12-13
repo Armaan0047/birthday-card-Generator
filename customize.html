@@ -6,6 +6,7 @@
   <title>Birthday Card Template Studio 💌 | Make a Custom Card</title>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="icon" href="assets/envelope-heart.png" type="image/png">
+  <script defer src="assets/analytics-client.js"></script>
 
   <!-- Google Fonts matching the card -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1012,6 +1013,9 @@ No matter where life takes us, I hope we always stay this close and keep making 
       <div style="font-size: 13px; color: #795548; text-align:center;">
         Photos &amp; background song are automatically prepared so your link works on any phone or browser!
       </div>
+      <p style="font-size: 11.5px; color: #8d6e63; text-align: center; max-width: 580px; line-height: 1.45;" aria-label="Privacy Notice">
+        Anonymous usage and card creation counts are collected to improve this free studio. Your uploaded photos, personal letters, memory notes, and music are never stored in admin analytics.
+      </p>
     </div>
 
   </div>
@@ -1094,8 +1098,48 @@ No matter where life takes us, I hope we always stay this close and keep making 
     };
 
     let generatedShareUrl = "";
+    let lastGeneratedCardId = null;
     let cachedMusicChunkIds = null;
     let lastUploadedMusicHash = "";
+
+    function trackStudio(eventName, extra = {}) {
+      try {
+        if (typeof window.__bdayTrack === 'function') {
+          window.__bdayTrack(eventName, extra);
+        }
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      trackStudio('studio_opened');
+    });
+
+    function buildCardAnalyticsMeta(sourceOrigin) {
+      const customMemPhotos = cardData.memoryPhotos.filter((p) => typeof p === 'string' && p.length > 0).length;
+      const customMemNotes = (cardData.memoryNotes || []).filter((n) => typeof n === 'string' && n.trim().length > 0).length;
+      const hasMusic = Boolean(cardData.customMusicData && cardData.customMusicData.trim());
+      const features = ['cake_opening'];
+      if (customMemNotes > 0) features.push('memory_notes');
+      if (hasMusic) features.push('background_music');
+      if (cardData.featuredPhoto && !cardData.featuredPhoto.startsWith('assets/')) features.push('featured_photo');
+      if (cardData.letterText && cardData.letterText.trim() !== defaultLetterText.trim()) features.push('custom_letter');
+      if (cardData.cakeMessage && cardData.cakeMessage.trim() !== 'Make a wish and blow the candles!') features.push('custom_cake_message');
+      if (
+        JSON.stringify(cardData.endingLines) !== JSON.stringify(DEFAULT_ENDING_LINES) ||
+        cardData.endingFinale !== 'Once Again, Happy Birthday ❤️'
+      ) {
+        features.push('custom_ending');
+      }
+      return {
+        isPublic: false,
+        shareUrl: null,
+        memoryPhotoCount: customMemPhotos,
+        memoryNoteCount: customMemNotes,
+        hasMusic,
+        features,
+        sourceOrigin
+      };
+    }
 
     // Build 5 Memory Photo + Note Slots Dynamically
     const memoriesEditorGrid = document.getElementById('memories-editor-grid');
@@ -1503,6 +1547,14 @@ No matter where life takes us, I hope we always stay this close and keep making 
         const currentUrl = window.location.href.split('?')[0].split('#')[0];
         const basePath = currentUrl.substring(0, currentUrl.lastIndexOf('/'));
         generatedShareUrl = `${basePath}/index.html?card=${pasteId}`;
+        lastGeneratedCardId = pasteId;
+
+        trackStudio('card_generated', {
+          cardId: pasteId,
+          success: true,
+          useFetch: true,
+          meta: buildCardAnalyticsMeta('studio')
+        });
 
         showShareModal(generatedShareUrl);
       } catch (err) {
@@ -1531,6 +1583,16 @@ No matter where life takes us, I hope we always stay this close and keep making 
 
         const encoded = encodeURIComponent(JSON.stringify(hashSafePayload));
         generatedShareUrl = `${basePath}/index.html#data=${encoded}`;
+        const fallbackId = 'hash_' + Math.random().toString(36).slice(2, 10);
+        lastGeneratedCardId = fallbackId;
+
+        trackStudio('card_generated', {
+          cardId: fallbackId,
+          success: true,
+          useFetch: true,
+          meta: buildCardAnalyticsMeta('hash_fallback')
+        });
+
         showShareModal(generatedShareUrl);
       } finally {
         showProgress(false);
@@ -1543,7 +1605,9 @@ No matter where life takes us, I hope we always stay this close and keep making 
       linkBox.value = url;
 
       const waMsg = `Hey! I made a special interactive birthday card surprise for you 💌🎂 Open it here:\n${url}`;
-      document.getElementById('whatsapp-share-btn').href = `https://api.whatsapp.com/send?text=${encodeURIComponent(waMsg)}`;
+      const waBtn = document.getElementById('whatsapp-share-btn');
+      waBtn.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(waMsg)}`;
+      waBtn.onclick = () => trackStudio('whatsapp_share_clicked', { cardId: lastGeneratedCardId });
       document.getElementById('preview-card-btn').href = url;
 
       modal.classList.add('active');
@@ -1557,6 +1621,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
       const box = document.getElementById('shareable-link-box');
       box.select();
       box.setSelectionRange(0, 99999);
+      trackStudio('share_clicked', { cardId: lastGeneratedCardId });
       navigator.clipboard.writeText(box.value).then(() => {
         showToast('Link copied to clipboard! 📋');
         document.getElementById('btn-copy').textContent = '✅ Copied!';
@@ -1632,6 +1697,7 @@ No matter where life takes us, I hope we always stay this close and keep making 
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        trackStudio('html_downloaded', { cardId: lastGeneratedCardId });
         showToast('Standalone HTML Card downloaded! 💾');
       } catch (e) {
         alert('Could not download standalone HTML: ' + e.message);

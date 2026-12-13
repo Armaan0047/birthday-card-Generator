@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Dashboard — Birthday Card Analytics</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-canvas: #f4f6fb;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-sidebar: #0f172a;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #4338ca;
+      --accent-soft: #eef2ff;
+      --accent-hover: #3730a3;
+      --success: #047857;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --radius: 14px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select { font-family: inherit; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Focus Ring Accessibility */
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ==================== LOGIN SHELL ==================== */
+    .login-view {
+      min-height: 100dvh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background: radial-gradient(circle at top right, #e0e7ff 0%, #f4f6fb 55%);
+    }
+    .login-view.active { display: flex; }
+
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow-md);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .login-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .login-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+    .field-group { margin-bottom: 16px; }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .field-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field-input:focus {
+      background: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+      outline: none;
+    }
+    .btn-primary {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.99); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .alert-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 14px;
+    }
+    .alert-box.error { display: block; background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .alert-box.success { display: block; background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+
+    /* ==================== APP SHELL ==================== */
+    .app-shell {
+      display: none;
+      min-height: 100dvh;
+      width: 100%;
+    }
+    .app-shell.active { display: flex; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+      z-index: 40;
+      transition: transform 0.24s ease;
+    }
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 16px;
+    }
+    .sidebar-title { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -0.01em; }
+    .sidebar-sub { font-size: 11px; color: #94a3b8; }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .nav-item {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.07); color: #fff; }
+    .nav-item.active {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .nav-footer {
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .nav-item.logout:hover { background: rgba(239, 68, 68, 0.16); color: #fecaca; }
+
+    /* Mobile Drawer Scrim */
+    .sidebar-scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 35;
+    }
+    .sidebar-scrim.active { display: block; }
+
+    /* Main Workspace */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hamburger-btn {
+      display: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text-primary);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .page-heading { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+    .admin-pill {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-select, .date-input, .btn-secondary {
+      min-height: 40px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn-secondary {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    .btn-secondary:hover { background: var(--bg-subtle); }
+    .custom-date-wrap {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .custom-date-wrap.active { display: flex; }
+
+    /* Content Body */
+    .content-body {
+      padding: 22px 24px 48px;
+      max-width: 1440px;
+      width: 100%;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Privacy Notice Banner */
+    .privacy-banner {
+      background: var(--bg-surface);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    /* Metric Clarity Banner */
+    .metrics-legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .legend-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .legend-item strong { color: var(--text-primary); display: block; margin-bottom: 2px; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Charts & Panels Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+    .col-span-6 { grid-column: span 6; }
+    .col-span-4 { grid-column: span 4; }
+    .col-span-8 { grid-column: span 8; }
+    .col-span-12 { grid-column: span 12; }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .panel-title { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+    .panel-sub { font-size: 12px; color: var(--text-muted); }
+
+    .chart-box {
+      width: 100%;
+      height: 220px;
+      position: relative;
+    }
+    .chart-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+    /* Breakdown Bars */
+    .bar-list { display: flex; flex-direction: column; gap: 11px; }
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* Toolbar for Cards Table */
+    .cards-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-input {
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 13px;
+      min-width: 210px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 11px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: middle;
+    }
+    tr:hover td { background: #fafbfd; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-public { background: var(--success-soft); color: var(--success); }
+    .badge-private { background: #f1f5f9; color: #475569; }
+    .badge-feat { background: var(--accent-soft); color: var(--accent); margin: 2px 3px 2px 0; }
+
+    .action-btn-sm {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .action-btn-sm:hover { background: var(--bg-subtle); }
+
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Funnel Steps */
+    .funnel-step {
+      display: grid;
+      grid-template-columns: 200px 1fr 120px;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .funnel-step:last-child { border-bottom: none; }
+    .funnel-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .funnel-stats { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+    .empty-state, .loading-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Toast */
+    .admin-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      z-index: 9000;
+      pointer-events: none;
+    }
+    .admin-toast.show { transform: translateY(0); opacity: 1; }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1024px) {
+      .col-span-6, .col-span-4, .col-span-8 { grid-column: span 12; }
+    }
+    @media (max-width: 880px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .hamburger-btn { display: inline-flex; }
+      .topbar { padding: 12px 16px; }
+      .content-body { padding: 16px 14px 40px; }
+      .funnel-step { grid-template-columns: 1fr; gap: 6px; }
+      .funnel-stats { text-align: left; }
+      .search-input { width: 100%; min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 1. ADMIN LOGIN VIEW ==================== -->
+  <main class="login-view active" id="login-view">
+    <section class="login-card" aria-label="Administrator Login">
+      <div class="login-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <h1 class="login-title">Admin Analytics Portal</h1>
+          <p class="login-subtitle">Birthday Card Generator Administration</p>
+        </div>
+      </div>
+
+      <div class="alert-box" id="login-alert" role="alert"></div>
+
+      <form id="login-form" autocomplete="on">
+        <div class="field-group">
+          <label class="field-label" for="login-username">Administrator Username</label>
+          <input class="field-input" id="login-username" name="username" type="text" autocomplete="username" required />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="login-password">Password</label>
+          <input class="field-input" id="login-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+
+        <button class="btn-primary" id="btn-login-submit" type="submit">Sign In to Dashboard</button>
+      </form>
+
+      <p style="font-size:12px; color:#64748b; margin-top:16px; line-height:1.45;">
+        Authorized administrator access only. Sessions are protected with signed HTTP-only cookies and excluded from public traffic analytics.
+      </p>
+    </section>
+  </main>
+
+  <!-- ==================== 2. AUTHENTICATED ADMIN SHELL ==================== -->
+  <div class="app-shell" id="app-shell">
+    <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Admin Navigation">
+      <div class="sidebar-header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </div>
+        <div>
+          <div class="sidebar-title">Card Analytics</div>
+          <div class="sidebar-sub">Private Admin</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-tab="overview">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Overview
+        </button>
+        <button type="button" class="nav-item" data-tab="cards">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          Generated Cards
+        </button>
+        <button type="button" class="nav-item" data-tab="analytics">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
+          Website Analytics
+        </button>
+        <button type="button" class="nav-item" data-tab="journey">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          User Journey
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </button>
+      </nav>
+
+      <div class="nav-footer">
+        <button type="button" class="nav-item logout" id="btn-logout">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Logout
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="hamburger-btn" id="btn-menu" aria-label="Open navigation menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="page-heading" id="topbar-title">Overview</h1>
+          <span class="admin-pill" id="admin-user-pill">Admin</span>
+        </div>
+
+        <div class="topbar-controls">
+          <select id="range-select" class="filter-select" aria-label="Date range filter">
+            <option value="today">Today (IST)</option>
+            <option value="yesterday">Yesterday (IST)</option>
+            <option value="7d" selected>Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="all">All Time</option>
+            <option value="custom">Custom Range</option>
+          </select>
+
+          <div class="custom-date-wrap" id="custom-date-wrap">
+            <input type="date" id="date-from" class="date-input" aria-label="From date" />
+            <span style="font-size:12px; color:#64748b;">to</span>
+            <input type="date" id="date-to" class="date-input" aria-label="To date" />
+            <button type="button" id="btn-apply-custom" class="btn-secondary">Apply</button>
+          </div>
+
+          <button type="button" id="btn-refresh" class="btn-secondary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      <main class="content-body">
+        <div class="alert-box" id="dashboard-error" role="alert"></div>
+
+        <!-- ========== TAB: OVERVIEW ========== -->
+        <section class="tab-panel active" id="tab-overview">
+          <div class="metrics-legend">
+            <div class="legend-item">
+              <strong>Page Views</strong>
+              Total loads of the main site, customization studio, and shared cards (deduplicated per session per page).
+            </div>
+            <div class="legend-item">
+              <strong>Estimated Unique Visitors</strong>
+              Distinct anonymous visitor tokens (non-fingerprinted random IDs) within the active filter window.
+            </div>
+            <div class="legend-item">
+              <strong>Sessions</strong>
+              Individual browser tab visits (`sessionStorage`). Admin previews are automatically excluded.
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="kpi-grid">
+            <div class="loading-state">Loading dashboard metrics...</div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Website Traffic Trend (IST)</div>
+                  <div class="panel-sub">Unique visitors vs. page views over selected period</div>
+                </div>
+              </div>
+              <div class="chart-box" id="chart-traffic"></div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Daily Card Generation (IST)</div>
+                  <div class="panel-sub">Verified successfully created birthday cards</div>
+                </div>
+              </div>
+              <div class="chart-box" id="chart-cards"></div>
+            </div>
+
+            <div class="panel col-span-4">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Device Distribution</div>
+                  <div class="panel-sub">Sessions by device category</div>
+                </div>
+              </div>
+              <div class="bar-list" id="overview-devices"></div>
+            </div>
+
+            <div class="panel col-span-8">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Birthday Experience Funnel</div>
+                  <div class="panel-sub">Step completion across receiver sessions</div>
+                </div>
+                <button type="button" class="action-btn-sm" data-goto-tab="journey">Full Funnel</button>
+              </div>
+              <div id="overview-funnel"></div>
+            </div>
+
+            <div class="panel col-span-12">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Recently Generated Cards</div>
+                  <div class="panel-sub">Latest metadata records (IST timestamps; private links never exposed)</div>
+                </div>
+                <button type="button" class="action-btn-sm" data-goto-tab="cards">View All Cards</button>
+              </div>
+              <div class="table-wrap" id="recent-cards-wrap"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB: GENERATED CARDS ========== -->
+        <section class="tab-panel" id="tab-cards">
+          <div class="privacy-banner">
+            <svg width="18" height="18" style="flex-shrink:0; color:var(--accent); margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <div>
+              <strong>Privacy Protection Guarantee:</strong> Only anonymous card metadata (Card ID, IST timestamps, view counts, media counts, music flag, and feature tags) is recorded. Uploaded personal photographs, private letters, memory notes, and audio files are never stored in analytics. Personal/unlisted card links are never stored or exposed; Open &amp; Copy actions appear only for cards explicitly marked public.
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="cards-toolbar">
+              <div class="toolbar-left">
+                <input type="text" id="cards-search" class="search-input" placeholder="Search by Card ID..." aria-label="Search by Card ID" />
+                <select id="cards-sort" class="filter-select" aria-label="Sort cards">
+                  <option value="created_at:desc">Newest First</option>
+                  <option value="created_at:asc">Oldest First</option>
+                  <option value="view_count:desc">Most Viewed</option>
+                  <option value="view_count:asc">Least Viewed</option>
+                </select>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="btn-export-csv" class="btn-secondary">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap" id="cards-table-wrap">
+              <div class="loading-state">Loading generated cards...</div>
+            </div>
+
+            <div class="pagination-bar" id="cards-pagination"></div>
+          </div>
+        </section>
+
+        <!-- ========== TAB: WEBSITE ANALYTICS ========== -->
+        <section class="tab-panel" id="tab-analytics">
+          <div class="charts-grid">
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div class="panel-title">Browser Distribution</div>
+              </div>
+              <div class="bar-list" id="analytics-browsers"></div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div class="panel-title">Traffic Sources</div>
+              </div>
+              <div class="bar-list" id="analytics-sources"></div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div class="panel-title">Most Used Card Features</div>
+              </div>
+              <div class="bar-list" id="analytics-features"></div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div class="panel-title">Event Counts (Selected Period)</div>
+              </div>
+              <div class="table-wrap" id="analytics-events-table"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB: USER JOURNEY ========== -->
+        <section class="tab-panel" id="tab-journey">
+          <div class="charts-grid">
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Creator Studio Conversion Funnel</div>
+                  <div class="panel-sub">Website visit → Studio → Card generation &amp; sharing</div>
+                </div>
+              </div>
+              <div id="journey-creator-funnel"></div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Receiver Birthday Experience Funnel</div>
+                  <div class="panel-sub">Step-by-step progression &amp; drop-off points</div>
+                </div>
+              </div>
+              <div id="journey-receiver-funnel"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== TAB: SETTINGS ========== -->
+        <section class="tab-panel" id="tab-settings">
+          <div class="charts-grid">
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Analytics Data Retention</div>
+                  <div class="panel-sub">Control how long raw anonymous analytics events are kept</div>
+                </div>
+              </div>
+              <div class="alert-box" id="retention-alert"></div>
+              <div class="field-group">
+                <label class="field-label" for="input-retention-days">Retention Window (Days, 7–3650)</label>
+                <input type="number" id="input-retention-days" class="field-input" min="7" max="3650" value="180" />
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                <button type="button" id="btn-save-retention" class="btn-primary" style="width:auto;">Save Retention Policy</button>
+                <button type="button" id="btn-purge-retention" class="btn-secondary">Purge Expired Events Now</button>
+              </div>
+            </div>
+
+            <div class="panel col-span-6">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-title">Privacy &amp; Security Controls</div>
+                  <div class="panel-sub">How this admin portal protects user privacy</div>
+                </div>
+              </div>
+              <ul style="padding-left:18px; font-size:13px; color:var(--text-secondary); line-height:1.7;">
+                <li><strong>Admin Traffic Exclusion:</strong> While signed in here, your visits to `/` and `/customize` are automatically ignored by `/api/track` via your HTTP-only session cookie.</li>
+                <li><strong>Private Link Protection:</strong> Generated cards without public opt-in store `share_url = NULL`. Administrators cannot access private personal links.</li>
+                <li><strong>Zero Personal Content Storage:</strong> Uploaded photos, audio tracks, letters, and memory notes remain solely in card storage and never enter analytics tables.</li>
+                <li><strong>Database Security:</strong> All tables enforce PostgreSQL Row Level Security blocking direct anonymous queries.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="admin-toast" id="admin-toast"></div>
+
+  <script>
+    (function() {
+      const state = {
+        activeTab: 'overview',
+        range: '7d',
+        from: '',
+        to: '',
+        stats: null,
+        cardsPage: 1,
+        cardsSearch: '',
+        cardsSort: 'created_at',
+        cardsOrder: 'desc'
+      };
+
+      const loginView = document.getElementById('login-view');
+      const appShell = document.getElementById('app-shell');
+      const loginAlert = document.getElementById('login-alert');
+      const dashError = document.getElementById('dashboard-error');
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('admin-toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      function showAlert(el, msg, type = 'error') {
+        if (!msg) {
+          el.className = 'alert-box';
+          el.textContent = '';
+          return;
+        }
+        el.className = `alert-box ${type}`;
+        el.textContent = msg;
+      }
+
+      function showLoginView() {
+        appShell.classList.remove('active');
+        loginView.classList.add('active');
+      }
+
+      function showAppView(username) {
+        loginView.classList.remove('active');
+        appShell.classList.add('active');
+        document.getElementById('admin-user-pill').textContent = username || 'Admin';
+      }
+
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          credentials: 'same-origin',
+          ...options,
+          headers: {
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(options.headers || {})
+          }
+        });
+        if (res.status === 401 && !url.includes('/api/admin/login')) {
+          showLoginView();
+          throw new Error('Session expired. Please sign in again.');
+        }
+        return res;
+      }
+
+      async function checkAuthOnLoad() {
+        try {
+          const res = await fetch('/api/admin/me', { credentials: 'same-origin' });
+          if (res.ok) {
+            const data = await res.json();
+            showAppView(data.username);
+            await refreshAllData();
+          } else {
+            showLoginView();
+          }
+        } catch {
+          showLoginView();
+        }
+      }
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showAlert(loginAlert, '');
+        const btn = document.getElementById('btn-login-submit');
+        btn.disabled = true;
+        btn.textContent = 'Signing in...';
+
+        try {
+          const username = document.getElementById('login-username').value.trim();
+          const password = document.getElementById('login-password').value;
+          const res = await apiFetch('/api/admin/login', {
+            method: 'POST',
+            body: JSON.stringify({ username, password })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showAlert(loginAlert, data.error || 'Sign in failed');
+            return;
+          }
+          document.getElementById('login-password').value = '';
+          showAppView(data.user?.username);
+          await refreshAllData();
+        } catch (err) {
+          showAlert(loginAlert, err.message || 'Network error while signing in');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In to Dashboard';
+        }
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', async () => {
+        try {
+          await apiFetch('/api/admin/logout', { method: 'POST' });
+        } catch {}
+        showLoginView();
+        showToast('Logged out safely');
+      });
+
+      // Sidebar & Mobile Drawer Navigation
+      const sidebar = document.getElementById('sidebar');
+      const scrim = document.getElementById('sidebar-scrim');
+      function closeDrawer() {
+        sidebar.classList.remove('open');
+        scrim.classList.remove('active');
+      }
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        sidebar.classList.add('open');
+        scrim.classList.add('active');
+      });
+      scrim.addEventListener('click', closeDrawer);
+
+      const TAB_TITLES = {
+        overview: 'Overview',
+        cards: 'Generated Cards',
+        analytics: 'Website Analytics',
+        journey: 'User Journey',
+        settings: 'Settings'
+      };
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.nav-item[data-tab]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-tab') === tab);
+        });
+        document.querySelectorAll('.tab-panel').forEach((p) => {
+          p.classList.toggle('active', p.id === `tab-${tab}`);
+        });
+        document.getElementById('topbar-title').textContent = TAB_TITLES[tab] || 'Dashboard';
+        closeDrawer();
+      }
+
+      document.querySelectorAll('.nav-item[data-tab]').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.getAttribute('data-tab')));
+      });
+      document.querySelectorAll('[data-goto-tab]').forEach((b) => {
+        b.addEventListener('click', () => switchTab(b.getAttribute('data-goto-tab')));
+      });
+
+      // Date Filters
+      const rangeSelect = document.getElementById('range-select');
+      const customWrap = document.getElementById('custom-date-wrap');
+      rangeSelect.addEventListener('change', () => {
+        state.range = rangeSelect.value;
+        customWrap.classList.toggle('active', state.range === 'custom');
+        if (state.range !== 'custom') {
+          state.cardsPage = 1;
+          refreshAllData();
+        }
+      });
+
+      document.getElementById('btn-apply-custom').addEventListener('click', () => {
+        state.from = document.getElementById('date-from').value;
+        state.to = document.getElementById('date-to').value;
+        if (!state.from || !state.to) {
+          showToast('Select both start and end dates');
+          return;
+        }
+        state.cardsPage = 1;
+        refreshAllData();
+      });
+
+      document.getElementById('btn-refresh').addEventListener('click', () => {
+        refreshAllData();
+        showToast('Refreshed');
+      });
+
+      function buildRangeParams() {
+        const p = new URLSearchParams({ range: state.range });
+        if (state.range === 'custom' && state.from && state.to) {
+          p.set('from', state.from);
+          p.set('to', state.to);
+        }
+        return p;
+      }
+
+      async function refreshAllData() {
+        showAlert(dashError, '');
+        try {
+          await Promise.all([loadStats(), loadCards()]);
+        } catch (err) {
+          showAlert(dashError, err.message || 'Could not load dashboard metrics');
+        }
+      }
+
+      async function loadStats() {
+        const res = await apiFetch(`/api/admin/stats?${buildRangeParams().toString()}`);
+        if (!res.ok) throw new Error('Failed to load overview statistics');
+        const data = await res.json();
+        state.stats = data;
+        renderOverview(data);
+        renderWebsiteAnalytics(data);
+        renderUserJourney(data);
+        document.getElementById('input-retention-days').value = data.retentionDays || 180;
+      }
+
+      function renderOverview(data) {
+        const k = data.kpis;
+        const kpis = [
+          { label: 'Total Website Visitors', value: k.totalWebsiteVisitors, sub: 'All-time unique visitors' },
+          { label: 'Estimated Unique Visitors', value: k.estimatedUniqueVisitors, sub: `${k.sessionsCount} sessions in range` },
+          { label: "Today's Visitors", value: k.todayVisitors, sub: 'Today in IST' },
+          { label: 'Total Page Views', value: k.totalPageViews, sub: 'Main, studio & card views' },
+          { label: 'Total Cards Generated', value: k.totalCardsGenerated, sub: `${k.cardsInRange} in selected range` },
+          { label: 'Cards Today / Week / Month', value: `${k.cardsToday} / ${k.cardsThisWeek} / ${k.cardsThisMonth}`, sub: 'IST calendar windows' },
+          { label: 'Generated Card Views', value: k.totalCardViews, sub: 'Shared card opens in range' },
+          { label: 'WhatsApp Share Clicks', value: k.whatsappShares, sub: `${k.shareClicks} link copy shares` },
+          { label: 'HTML Card Downloads', value: k.htmlDownloads, sub: 'Standalone offline downloads' },
+          { label: 'Generation Conversion', value: `${k.cardConversionRate}%`, sub: 'Studio sessions → generated' },
+          { label: 'Experience Completion', value: `${k.experienceCompletionRate}%`, sub: 'Opened → finished ending' }
+        ];
+
+        document.getElementById('kpi-grid').innerHTML = kpis
+          .map(
+            (item) => `
+            <div class="kpi-card">
+              <div class="kpi-label">${esc(item.label)}</div>
+              <div class="kpi-value">${esc(item.value)}</div>
+              <div class="kpi-sub">${esc(item.sub)}</div>
+            </div>`
+          )
+          .join('');
+
+        renderTrafficLineChart('chart-traffic', data.dailyTrends);
+        renderCardsBarChart('chart-cards', data.dailyTrends);
+        renderBarBreakdown('overview-devices', [
+          { name: 'Mobile', count: data.deviceDistribution.mobile || 0 },
+          { name: 'Desktop', count: data.deviceDistribution.desktop || 0 },
+          { name: 'Tablet', count: data.deviceDistribution.tablet || 0 }
+        ]);
+        renderFunnelList('overview-funnel', data.experienceFunnel.slice(0, 5));
+        renderCardsTable('recent-cards-wrap', data.recentCards, true);
+      }
+
+      function renderTrafficLineChart(containerId, series) {
+        const el = document.getElementById(containerId);
+        if (!series || series.length === 0) {
+          el.innerHTML = '<div class="empty-state">No visitor data in selected date range.</div>';
+          return;
+        }
+        const W = 560, H = 200, padL = 34, padR = 16, padT = 16, padB = 28;
+        const maxVal = Math.max(1, ...series.map((d) => Math.max(d.pageViews, d.visitors)));
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
+
+        function pts(key) {
+          return series
+            .map((d, i) => {
+              const x = series.length === 1 ? padL + plotW / 2 : padL + i * stepX;
+              const y = padT + plotH - (d[key] / maxVal) * plotH;
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(' ');
+        }
+
+        const labelStep = Math.max(1, Math.ceil(series.length / 7));
+        const xLabels = series
+          .map((d, i) => {
+            if (i % labelStep !== 0 && i !== series.length - 1) return '';
+            const x = series.length === 1 ? padL + plotW / 2 : padL + i * stepX;
+            return `<text x="${x}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#64748b">${esc(d.label)}</text>`;
+          })
+          .join('');
+
+        el.innerHTML = `
+          <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Website traffic trend">
+            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#e2e8f0" />
+            <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#f1f5f9" stroke-dasharray="4 4" />
+            <text x="4" y="${padT + 8}" font-size="10" fill="#64748b">${maxVal}</text>
+            <text x="4" y="${padT + plotH}" font-size="10" fill="#64748b">0</text>
+            <polyline fill="none" stroke="#94a3b8" stroke-width="2" points="${pts('pageViews')}" />
+            <polyline fill="none" stroke="#4338ca" stroke-width="2.6" points="${pts('visitors')}" />
+            ${xLabels}
+          </svg>
+          <div style="display:flex; gap:14px; font-size:11px; color:#475569; margin-top:4px;">
+            <span><span style="display:inline-block;width:10px;height:3px;background:#4338ca;vertical-align:middle;margin-right:4px;"></span>Unique Visitors</span>
+            <span><span style="display:inline-block;width:10px;height:3px;background:#94a3b8;vertical-align:middle;margin-right:4px;"></span>Page Views</span>
+          </div>`;
+      }
+
+      function renderCardsBarChart(containerId, series) {
+        const el = document.getElementById(containerId);
+        if (!series || series.length === 0) {
+          el.innerHTML = '<div class="empty-state">No card generations in selected date range.</div>';
+          return;
+        }
+        const W = 560, H = 200, padL = 34, padR = 14, padT = 16, padB = 28;
+        const maxVal = Math.max(1, ...series.map((d) => d.cardsGenerated));
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const slotW = plotW / series.length;
+        const barW = Math.min(28, Math.max(4, slotW * 0.62));
+        const labelStep = Math.max(1, Math.ceil(series.length / 7));
+
+        const bars = series
+          .map((d, i) => {
+            const h = (d.cardsGenerated / maxVal) * plotH;
+            const x = padL + i * slotW + (slotW - barW) / 2;
+            const y = padT + plotH - h;
+            const lbl = i % labelStep === 0 || i === series.length - 1
+              ? `<text x="${x + barW / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#64748b">${esc(d.label)}</text>`
+              : '';
+            return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="#4338ca"><title>${esc(d.date)}: ${d.cardsGenerated} cards</title></rect>${lbl}`;
+          })
+          .join('');
+
+        el.innerHTML = `
+          <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Daily card generation bar chart">
+            <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#e2e8f0" />
+            <text x="4" y="${padT + 8}" font-size="10" fill="#64748b">${maxVal}</text>
+            <text x="4" y="${padT + plotH}" font-size="10" fill="#64748b">0</text>
+            ${bars}
+          </svg>`;
+      }
+
+      function renderBarBreakdown(containerId, items) {
+        const el = document.getElementById(containerId);
+        const total = items.reduce((sum, i) => sum + (Number(i.count) || 0), 0);
+        if (!items.length || total === 0) {
+          el.innerHTML = '<div class="empty-state">No recorded data for this period.</div>';
+          return;
+        }
+        el.innerHTML = items
+          .map((item) => {
+            const pct = Math.round((item.count / total) * 100);
+            return `
+              <div>
+                <div class="bar-row-head">
+                  <span>${esc(item.name || item.label)}</span>
+                  <span class="mono">${item.count} (${pct}%)</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function renderFunnelList(containerId, steps, showDropoff = false) {
+        const el = document.getElementById(containerId);
+        if (!steps || steps.length === 0) {
+          el.innerHTML = '<div class="empty-state">No funnel activity recorded yet.</div>';
+          return;
+        }
+        const maxCount = Math.max(1, ...steps.map((s) => s.count));
+        el.innerHTML = steps
+          .map((s) => {
+            const pct = Math.round((s.count / maxCount) * 100);
+            const dropText = showDropoff && s.dropOffPct > 0 ? ` · -${s.dropOffPct}% drop` : '';
+            return `
+              <div class="funnel-step">
+                <div class="funnel-label">${esc(s.label)}</div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                <div class="funnel-stats mono">${s.count} (${s.conversionPct ?? pct}%)${esc(dropText)}</div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function renderWebsiteAnalytics(data) {
+        renderBarBreakdown('analytics-browsers', data.browserDistribution);
+        renderBarBreakdown('analytics-sources', data.trafficSources);
+        renderBarBreakdown(
+          'analytics-features',
+          data.topFeatures.map((f) => ({ name: f.label, count: f.count }))
+        );
+
+        const evEntries = Object.entries(data.eventCounts || {}).sort((a, b) => b[1] - a[1]);
+        const evEl = document.getElementById('analytics-events-table');
+        if (evEntries.length === 0) {
+          evEl.innerHTML = '<div class="empty-state">No events recorded in this period.</div>';
+          return;
+        }
+        evEl.innerHTML = `
+          <table>
+            <thead><tr><th>Event Name</th><th>Count</th></tr></thead>
+            <tbody>
+              ${evEntries
+                .map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td class="mono"><strong>${v}</strong></td></tr>`)
+                .join('')}
+            </tbody>
+          </table>`;
+      }
+
+      function renderUserJourney(data) {
+        const cMax = Math.max(1, ...data.creatorFunnel.map((s) => s.count));
+        const creatorSteps = data.creatorFunnel.map((s) => ({
+          ...s,
+          conversionPct: Number(((s.count / cMax) * 100).toFixed(1))
+        }));
+        renderFunnelList('journey-creator-funnel', creatorSteps, false);
+        renderFunnelList('journey-receiver-funnel', data.experienceFunnel, true);
+      }
+
+      // Generated Cards Tab & Management
+      async function loadCards() {
+        const params = buildRangeParams();
+        params.set('page', String(state.cardsPage));
+        params.set('limit', '10');
+        params.set('sort', state.cardsSort);
+        params.set('order', state.cardsOrder);
+        if (state.cardsSearch) params.set('search', state.cardsSearch);
+
+        const res = await apiFetch(`/api/admin/cards?${params.toString()}`);
+        if (!res.ok) throw new Error('Failed to load generated cards');
+        const data = await res.json();
+        renderCardsTable('cards-table-wrap', data.items, false);
+        renderPagination(data.pagination);
+      }
+
+      function renderCardsTable(containerId, items, compact) {
+        const el = document.getElementById(containerId);
+        if (!items || items.length === 0) {
+          el.innerHTML = '<div class="empty-state">No generated birthday cards match the current filter.</div>';
+          return;
+        }
+
+        el.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Card ID</th>
+                <th>Created (IST)</th>
+                <th>Visibility</th>
+                <th>Views</th>
+                <th>Last Opened (IST)</th>
+                <th>Media &amp; Music</th>
+                ${compact ? '' : '<th>Features Used</th>'}
+                <th>Completions</th>
+                <th>Access</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items
+                .map((c) => {
+                  const visBadge = c.isPublic
+                    ? '<span class="badge badge-public">Public</span>'
+                    : '<span class="badge badge-private">Private / Unlisted</span>';
+                  const featuresHtml = (c.featuresUsed || [])
+                    .map((f) => `<span class="badge badge-feat">${esc(f)}</span>`)
+                    .join('');
+                  const actionsHtml =
+                    c.isPublic && c.shareUrl
+                      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                           <a class="action-btn-sm" href="${esc(c.shareUrl)}" target="_blank" rel="noopener">Open Card</a>
+                           <button type="button" class="action-btn-sm btn-copy-card" data-url="${esc(c.shareUrl)}">Copy Link</button>
+                         </div>`
+                      : `<span style="font-size:12px;color:#64748b;">Protected Link</span>`;
+
+                  return `
+                    <tr>
+                      <td class="mono"><strong>${esc(c.cardId)}</strong></td>
+                      <td>
+                        <div>${esc(c.creationDateIst)}</div>
+                        <div style="font-size:11px;color:#64748b;">${esc(c.creationTimeIst)}</div>
+                      </td>
+                      <td>${visBadge}</td>
+                      <td class="mono"><strong>${c.viewCount}</strong></td>
+                      <td style="font-size:12px;">${esc(c.lastOpenedIst)}</td>
+                      <td style="font-size:12px;">
+                        ${c.memoryPhotoCount} photos · ${c.memoryNoteCount} notes · ${c.hasMusic ? 'Music On' : 'No Music'}
+                      </td>
+                      ${compact ? '' : `<td>${featuresHtml || '<span style="color:#94a3b8;">Standard</span>'}</td>`}
+                      <td class="mono">${c.completionCount}</td>
+                      <td>${actionsHtml}</td>
+                    </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>`;
+
+        el.querySelectorAll('.btn-copy-card').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const url = btn.getAttribute('data-url');
+            if (!url) return;
+            try {
+              await navigator.clipboard.writeText(url);
+              showToast('Public card link copied');
+            } catch {
+              showToast('Could not copy link automatically');
+            }
+          });
+        });
+      }
+
+      function renderPagination(p) {
+        const el = document.getElementById('cards-pagination');
+        if (!p) {
+          el.innerHTML = '';
+          return;
+        }
+        el.innerHTML = `
+          <div>Showing page <strong>${p.page}</strong> of <strong>${p.totalPages}</strong> (${p.total} total cards)</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-secondary" id="btn-prev-page" ${p.page <= 1 ? 'disabled' : ''}>Previous</button>
+            <button type="button" class="btn-secondary" id="btn-next-page" ${p.page >= p.totalPages ? 'disabled' : ''}>Next</button>
+          </div>`;
+
+        document.getElementById('btn-prev-page').addEventListener('click', () => {
+          if (state.cardsPage > 1) {
+            state.cardsPage--;
+            loadCards();
+          }
+        });
+        document.getElementById('btn-next-page').addEventListener('click', () => {
+          if (state.cardsPage < p.totalPages) {
+            state.cardsPage++;
+            loadCards();
+          }
+        });
+      }
+
+      let searchTimer = null;
+      document.getElementById('cards-search').addEventListener('input', (e) => {
+        state.cardsSearch = e.target.value.trim();
+        state.cardsPage = 1;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadCards, 260);
+      });
+
+      document.getElementById('cards-sort').addEventListener('change', (e) => {
+        const [sort, order] = e.target.value.split(':');
+        state.cardsSort = sort;
+        state.cardsOrder = order;
+        state.cardsPage = 1;
+        loadCards();
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const params = buildRangeParams();
+        params.set('sort', state.cardsSort);
+        params.set('order', state.cardsOrder);
+        if (state.cardsSearch) params.set('search', state.cardsSearch);
+        window.location.href = `/api/admin/export?${params.toString()}`;
+      });
+
+      // Settings: Retention
+      async function saveRetention(purgeNow) {
+        const alertEl = document.getElementById('retention-alert');
+        showAlert(alertEl, '');
+        const days = Number(document.getElementById('input-retention-days').value);
+        try {
+          const res = await apiFetch('/api/admin/retention', {
+            method: 'POST',
+            body: JSON.stringify({ retentionDays: days, purgeNow })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showAlert(alertEl, data.error || 'Could not save settings');
+            return;
+          }
+          const extra = purgeNow ? ` Purged ${data.deletedEvents} expired events.` : '';
+          showAlert(alertEl, `Retention policy saved (${data.retentionDays} days).${extra}`, 'success');
+          if (purgeNow) refreshAllData();
+        } catch (err) {
+          showAlert(alertEl, err.message || 'Error updating retention settings');
+        }
+      }
+
+      document.getElementById('btn-save-retention').addEventListener('click', () => saveRetention(false));
+      document.getElementById('btn-purge-retention').addEventListener('click', () => saveRetention(true));
+
+      checkAuthOnLoad();
+    })();
+  </script>
+</body>
+</html>
